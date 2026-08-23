@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dice Roller</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{text-align:center;padding:24px 16px 12px}
+h1{font-size:1.7rem;background:linear-gradient(135deg,#6366f1,#22d3ee);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sub{color:#94a3b8;font-size:.85rem;margin-top:4px}
+.controls{display:flex;gap:14px;align-items:center;padding:6px 16px 18px}
+.controls label{font-size:.85rem;color:#94a3b8;font-weight:600;display:flex;gap:8px;align-items:center}
+select{background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 12px;font-size:.9rem;outline:none}
+button{padding:11px 28px;border:none;border-radius:10px;cursor:pointer;font-size:.92rem;font-weight:700;color:#fff;background:linear-gradient(135deg,#6366f1,#22d3ee);transition:opacity .2s ease,transform .15s ease}
+button:hover:not(:disabled){opacity:.92;transform:translateY(-1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.diceRow{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;padding:6px 16px}
+.die{width:78px;height:78px;background:linear-gradient(#f8fafc,#cbd5e1);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);box-shadow:0 8px 18px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.15)}
+.cell{position:relative}
+.cell::after{content:"";position:absolute;inset:16%;border-radius:50%;background:#0f172a;opacity:0;transition:opacity .05s ease}
+.cell.show::after{opacity:1}
+.rolling{animation:tumble .38s linear infinite}
+@keyframes tumble{0%{transform:rotate(0) scale(1)}30%{transform:rotate(100deg) scale(1.1)}60%{transform:rotate(220deg) scale(.92)}100%{transform:rotate(360deg) scale(1)}}
+#sum{margin-top:16px;font-size:1.05rem;color:#22d3ee;font-weight:700;min-height:26px}
+.histCard{width:100%;max-width:420px;margin:20px 16px 26px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px 20px}
+.histCard h2{font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;color:#94a3b8;font-weight:700;margin-bottom:10px}
+#hist{list-style:none}
+#hist li{padding:7px 4px;border-bottom:1px solid #334155;font-size:.88rem;color:#cbd5e1;font-variant-numeric:tabular-nums}
+#hist li:last-child{border-bottom:none}
+#hist .muted{color:#64748b}
+footer{text-align:center;color:#64748b;font-size:.78rem;padding:0 16px 24px}
+@media(max-width:520px){.die{width:56px;height:56px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Dice Roller</h1>
+<div class="sub">Roll up to six dice with pure CSS pip faces.</div>
+</header>
+<div class="controls">
+<label>Number of dice
+<select id="count"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+</label>
+<button id="roll" type="button">Roll</button>
+</div>
+<div id="diceRow" class="diceRow"></div>
+<p id="sum"></p>
+<div class="histCard">
+<h2>Roll History</h2>
+<ul id="hist"><li class="muted">No rolls yet.</li></ul>
+</div>
+<footer>Click Roll and watch the dice tumble before they settle.</footer>
+<script>
+"use strict";
+var FACES={
+  1:[4],
+  2:[0,8],
+  3:[0,4,8],
+  4:[0,2,6,8],
+  5:[0,2,4,6,8],
+  6:[0,2,3,5,6,8]
+};
+var countSel=document.getElementById("count");
+var rollBtn=document.getElementById("roll");
+var diceRow=document.getElementById("diceRow");
+var sumEl=document.getElementById("sum");
+var histEl=document.getElementById("hist");
+var dice=[];
+var busy=false;
+var rollCount=0;
+
+function randFace(){return 1+Math.floor(Math.random()*6);}
+function buildDice(n){
+  diceRow.innerHTML="";
+  dice=[];
+  for(var i=0;i<n;i++){
+    var die=document.createElement("div");
+    die.className="die";
+    for(var c=0;c<9;c++){
+      var cell=document.createElement("span");
+      cell.className="cell";
+      die.appendChild(cell);
+    }
+    setFace(die,randFace());
+    diceRow.appendChild(die);
+    dice.push(die);
+  }
+  sumEl.style.display=n>1?"block":"none";
+  sumEl.textContent="";
+}
+function setFace(die,value){
+  var cells=die.children;
+  var pattern=FACES[value];
+  for(var i=0;i<cells.length;i++){
+    cells[i].classList.toggle("show",pattern.indexOf(i)>-1);
+  }
+}
+function addHistory(values){
+  var empty=histEl.querySelector(".muted");
+  if(empty){histEl.removeChild(empty);}
+  var li=document.createElement("li");
+  var total=values.reduce(function(a,b){return a+b;},0);
+  li.textContent="Roll "+(++rollCount)+": "+values.join(" + ")+(values.length>1?" = "+total:"");
+  histEl.insertBefore(li,histEl.firstChild);
+  while(histEl.children.length>8){histEl.removeChild(histEl.lastChild);}
+}
+function roll(){
+  if(busy){return;}
+  busy=true;
+  rollBtn.disabled=true;
+  sumEl.textContent="";
+  dice.forEach(function(d){d.classList.add("rolling");});
+  var ticks=0;
+  var iv=setInterval(function(){
+    if(ticks<7){
+      dice.forEach(function(d){setFace(d,randFace());});
+      ticks++;
+      return;
+    }
+    clearInterval(iv);
+    var values=dice.map(function(){return randFace();});
+    dice.forEach(function(d,i){setFace(d,values[i]);});
+    dice.forEach(function(d){d.classList.remove("rolling");});
+    var total=values.reduce(function(a,b){return a+b;},0);
+    sumEl.textContent="Sum: "+total;
+    addHistory(values);
+    busy=false;
+    rollBtn.disabled=false;
+  },90);
+}
+countSel.addEventListener("change",function(){buildDice(+countSel.value);});
+rollBtn.addEventListener("click",roll);
+buildDice(+countSel.value);
+</script>
+</body>
+</html>
